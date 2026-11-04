@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources;
 
+use App\Exports\SertifikatExport;
 use App\Filament\Resources\SertifikatResource\Pages;
 use App\Models\Sertifikat;
 use Filament\Forms;
@@ -11,6 +12,8 @@ use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+use Maatwebsite\Excel\Facades\Excel;
 
 class SertifikatResource extends Resource
 {
@@ -333,6 +336,14 @@ class SertifikatResource extends Resource
         ])
         ->bulkActions([
             Tables\Actions\BulkActionGroup::make([
+                Tables\Actions\BulkAction::make('export')
+                    ->label('Export terpilih')
+                    ->icon('heroicon-o-arrow-down-tray')
+                    ->deselectRecordsAfterCompletion()
+                    ->action(fn (Collection $records) => Excel::download(
+                        new SertifikatExport(Sertifikat::whereKey($records->modelKeys())->orderBy('nama')),
+                        'penerima-sertifikat-terpilih-'.now()->format('Y-m-d').'.xlsx'
+                    )),
                 Tables\Actions\DeleteBulkAction::make(),
             ]),
         ]);

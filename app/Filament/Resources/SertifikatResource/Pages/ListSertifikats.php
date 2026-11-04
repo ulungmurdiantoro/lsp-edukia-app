@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\SertifikatResource\Pages;
 
+use App\Exports\SertifikatExport;
 use App\Filament\Resources\SertifikatResource;
 use App\Imports\SertifikatImport;
 use Filament\Actions;
@@ -20,6 +21,16 @@ class ListSertifikats extends ListRecords
     {
         return [
             Actions\CreateAction::make(),
+
+            Actions\Action::make('export')
+                ->label('Export Excel')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                // Mengikuti pencarian, filter, dan urutan tabel yang sedang aktif.
+                ->action(fn () => Excel::download(
+                    new SertifikatExport($this->getFilteredSortedTableQuery()),
+                    'penerima-sertifikat-'.now()->format('Y-m-d').'.xlsx'
+                )),
 
             Actions\Action::make('syncCbt')
                 ->label('Sync dari CBT')
