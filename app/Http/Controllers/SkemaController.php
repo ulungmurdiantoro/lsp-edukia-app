@@ -97,7 +97,7 @@ class SkemaController extends Controller
             ],
             'educationalCredentialAwarded' => ($skema['lisensi_kan'] ? 'Sertifikat Kompetensi Berlisensi KAN — ' : 'Sertifikat Kompetensi LSP Edukia — ').$skema['nama'],
             // Persyaratan pemohon & unit kompetensi — agar mesin pencari memahami isi skema.
-            'coursePrerequisites' => array_values($skema['persyaratan']),
+            'coursePrerequisites' => Skemas::persyaratanTeks($skema),
             'teaches' => array_values(array_map(fn (array $u): string => $u['judul'], $skema['units'])),
             'hasCourseInstance' => [
                 '@type' => 'CourseInstance',

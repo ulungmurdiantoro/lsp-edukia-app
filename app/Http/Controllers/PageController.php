@@ -34,7 +34,7 @@ class PageController extends Controller
                 'popular' => $s['popular'] ?? false,
                 'lisensi_kan' => $s['lisensi_kan'],
                 'gelar' => $s['gelar'] ?? null,
-                'reqs' => $s['persyaratan'],
+                'reqs' => $s['persyaratan_ringkas'],
                 'slug' => $s['slug'],
             ])->all();
     }

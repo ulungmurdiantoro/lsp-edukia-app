@@ -28,6 +28,9 @@
 .sk-lead{font-size:16px;line-height:1.75;color:var(--ink-2)}
 .sk-req{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:12px}
 .sk-req li{display:flex;gap:12px;align-items:flex-start;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
+.sk-req + .sk-req-judul{margin-top:22px}
+.sk-req-judul{font-size:13px;font-weight:700;color:var(--blue-deep);text-transform:uppercase;letter-spacing:.06em;margin:0 0 12px}
+.sk-req-opsi{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px;font-size:14px}
 .sk-req .ck{width:22px;height:22px;border-radius:50%;background:var(--blue-50);color:var(--blue-deep);display:grid;place-items:center;flex:0 0 auto;margin-top:1px}
 .unit-table{width:100%;border-collapse:collapse}
 .unit-table th{font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;padding:0 0 10px;text-align:left;border-bottom:1px solid var(--line-2)}
@@ -118,11 +121,28 @@
 
       <div class="sk-card">
         <h2>Persyaratan Pemohon</h2>
-        <ul class="sk-req">
-          @foreach($skema['persyaratan'] as $req)
-            <li><span class="ck"><svg class="icon"><use href="#i-shield"></use></svg></span>{{ $req }}</li>
-          @endforeach
-        </ul>
+        @foreach($skema['persyaratan'] as $jalur)
+          @if($jalur['judul'])
+            <h3 class="sk-req-judul">{{ $jalur['judul'] }}</h3>
+          @endif
+          <ul class="sk-req">
+            @foreach($jalur['butir'] as $butir)
+              <li><span class="ck"><svg class="icon"><use href="#i-shield"></use></svg></span>
+                @if(is_array($butir))
+                  <div>{{ $butir['teks'] }}
+                    <ul class="sk-req-opsi">
+                      @foreach($butir['opsi'] as $opsi)
+                        <li>{{ $opsi }}</li>
+                      @endforeach
+                    </ul>
+                  </div>
+                @else
+                  {{ $butir }}
+                @endif
+              </li>
+            @endforeach
+          </ul>
+        @endforeach
       </div>
 
       <div class="sk-card">
