@@ -7,6 +7,7 @@ use App\Support\SertifikatExcelHelper;
 use App\Support\Skemas;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /**
  * Sinkronkan peserta yang sudah LULUS & sertifikatnya sudah terbit/terdistribusi dari
@@ -37,6 +38,11 @@ class SyncSertifikatFromCbt extends Command
         // 21001:2018 → 2025), sedangkan nama registri sertifikat sengaja tetap.
         $skemaMaster = Skemas::all()->keyBy(fn (array $s) => strtoupper(explode('-', $s['kode'])[1] ?? ''));
 
+        // View CBT selalu punya `institution`; `position` (jabatan) baru ikut setelah view di
+        // sisi CBT diperbarui — sampai saat itu jabatan dibiarkan apa adanya (mis. hasil
+        // sertifikat:import-instansi).
+        $adaJabatan = Schema::connection('cbt')->hasColumn('v_sertifikasi_kelulusan', 'position');
+
         $rows = DB::connection('cbt')->table('v_sertifikasi_kelulusan')
             ->whereNotNull('sk_number')
             // nomor_sertifikat adalah kunci upsert (unique, NOT NULL) — satu baris tanpa nomor
@@ -55,6 +61,8 @@ class SyncSertifikatFromCbt extends Command
                 'finalized_at',
                 'valid_until',
                 'with_kan',
+                'institution',
+                ...($adaJabatan ? ['position'] : []),
             ])
             ->orderBy('finalized_at')
             ->get();
@@ -92,6 +100,14 @@ class SyncSertifikatFromCbt extends Command
                     'tanggal_terbit' => $row->finalized_at,
                     'tanggal_kadaluarsa' => $row->valid_until,
                 ]);
+                // Instansi/jabatan hanya ditimpa bila CBT punya isinya — nilai kosong di CBT
+                // tidak boleh menghapus data yang sudah diisi admin atau dari rekap peserta.
+                foreach (['instansi' => 'institution', 'jabatan' => 'position'] as $kolom => $sumber) {
+                    $nilai = SertifikatExcelHelper::clean($row->{$sumber} ?? '');
+                    if ($nilai !== '') {
+                        $sertifikat->{$kolom} = $nilai;
+                    }
+                }
                 // `tampil` hanya diisi untuk sertifikat baru — yang sudah ada mempertahankan
                 // pilihan admin (mis. disembunyikan karena dicabut), jangan dimunculkan lagi
                 // oleh sync harian.

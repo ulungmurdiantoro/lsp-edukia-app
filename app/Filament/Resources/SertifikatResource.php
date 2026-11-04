@@ -33,6 +33,16 @@ class SertifikatResource extends Resource
                 ->placeholder('S.T., M.T., dr., dll')
                 ->nullable(),
 
+            Forms\Components\TextInput::make('instansi')
+                ->label('Instansi')
+                ->hint('Hanya untuk admin, tidak tampil di website')
+                ->nullable(),
+
+            Forms\Components\TextInput::make('jabatan')
+                ->label('Jabatan')
+                ->hint('Hanya untuk admin, tidak tampil di website')
+                ->nullable(),
+
             Forms\Components\Select::make('skema')
                 ->label('Skema Sertifikasi')
                 ->required()
@@ -182,6 +192,14 @@ class SertifikatResource extends Resource
                 ->description(fn ($record) => $record->gelar)
                 ->searchable()
                 ->sortable(),
+
+            Tables\Columns\TextColumn::make('instansi')
+                ->label('Instansi')
+                ->description(fn ($record) => $record->jabatan)
+                ->searchable(['instansi', 'jabatan'])
+                ->limit(40)
+                ->tooltip(fn ($record) => $record->instansi)
+                ->toggleable(),
 
             Tables\Columns\TextColumn::make('no_sk')
                 ->label('No. SK')

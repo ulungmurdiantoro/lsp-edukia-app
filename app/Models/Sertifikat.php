@@ -16,6 +16,8 @@ class Sertifikat extends Model
     protected $fillable = [
         'nama',
         'gelar',
+        'instansi',
+        'jabatan',
         'skema',
         'kategori',
         'lisensi',

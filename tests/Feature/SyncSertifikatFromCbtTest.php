@@ -36,6 +36,7 @@ class SyncSertifikatFromCbtTest extends TestCase
             $table->date('finalized_at')->nullable();
             $table->date('valid_until')->nullable();
             $table->boolean('with_kan')->default(true);
+            $table->string('institution')->nullable();
         });
     }
 
@@ -131,5 +132,32 @@ class SyncSertifikatFromCbtTest extends TestCase
         $this->artisan('sertifikat:sync-cbt')->assertSuccessful();
 
         $this->assertTrue($lain->fresh()->tampil);
+    }
+
+    public function test_instansi_comes_from_cbt_and_jabatan_once_view_exposes_position(): void
+    {
+        $this->cbtRow(['institution' => 'Universitas Mulawarman']);
+
+        $this->artisan('sertifikat:sync-cbt')->assertSuccessful();
+        $s = Sertifikat::where('nomor_sertifikat', 'CBT-0001')->first();
+        $this->assertSame('Universitas Mulawarman', $s->instansi);
+        $this->assertNull($s->jabatan);
+
+        Schema::connection('cbt')->table('v_sertifikasi_kelulusan', fn (Blueprint $t) => $t->string('position')->nullable());
+        DB::connection('cbt')->table('v_sertifikasi_kelulusan')->update(['position' => 'Kaprodi']);
+
+        $this->artisan('sertifikat:sync-cbt')->assertSuccessful();
+        $this->assertSame('Kaprodi', $s->fresh()->jabatan);
+    }
+
+    public function test_empty_instansi_in_cbt_keeps_existing_value(): void
+    {
+        $s = $this->sertifikat(['nomor_sertifikat' => 'CBT-0001', 'instansi' => 'FK UII', 'jabatan' => 'Laboran']);
+        $this->cbtRow(['institution' => '']);
+
+        $this->artisan('sertifikat:sync-cbt')->assertSuccessful();
+
+        $this->assertSame('FK UII', $s->fresh()->instansi);
+        $this->assertSame('Laboran', $s->fresh()->jabatan);
     }
 }
