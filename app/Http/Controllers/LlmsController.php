@@ -145,18 +145,8 @@ class LlmsController extends Controller
                         $lines[] = '';
                     }
                     $lines[] = '**Persyaratan Pemohon:**';
-                    foreach ($s['persyaratan'] as $jalur) {
-                        $indent = '';
-                        if ($jalur['judul'] !== null) {
-                            $lines[] = '- '.$jalur['judul'].':';
-                            $indent = '  ';
-                        }
-                        foreach ($jalur['butir'] as $butir) {
-                            $lines[] = $indent.'- '.(is_array($butir) ? $butir['teks'] : $butir);
-                            foreach (is_array($butir) ? $butir['opsi'] : [] as $opsi) {
-                                $lines[] = $indent.'  - '.$opsi;
-                            }
-                        }
+                    foreach ($s['persyaratan'] as $req) {
+                        $lines[] = '- '.$req;
                     }
                     $lines[] = '';
                     $lines[] = '**Unit Kompetensi:**';

@@ -14,10 +14,6 @@ use Illuminate\Support\Collection;
  * Bagian yang identik di semua dokumen — code of conduct poin a–i, standar kelulusan,
  * survailen, dan resertifikasi — disimpan sekali di konstanta/helper di bawah; tiap
  * skema hanya menyimpan bagian yang khusus miliknya.
- *
- * Persyaratan pemohon skema 12–26 mengikuti dokumen "Perubahan Persyaratan Sertifikasi
- * 15 Skema (Revisi)" dan disimpan sebagai jalur (Persyaratan 1/2) berisi butir a, b, c;
- * butir boleh punya sub-opsi (1), (2), (3). Skema lain cukup berupa daftar teks.
  */
 class Skemas
 {
@@ -94,8 +90,6 @@ class Skemas
             $s['bidang_label'] = $bidang['label'];
             $s['bidang_judul'] = $bidang['judul'];
             $s['jumlah_unit'] = count($s['units']);
-            $s['persyaratan'] = is_string($s['persyaratan'][0]) ? [self::jalur(null, $s['persyaratan'])] : $s['persyaratan'];
-            $s['persyaratan_ringkas'] = self::ringkasPersyaratan($s['persyaratan']);
             $s['lisensi_kan'] = in_array($s['slug'], self::LISENSI_KAN, true);
             $s['kode_etik'] = [...self::KODE_ETIK_UMUM, $s['kode_etik_khusus']];
 
@@ -121,92 +115,6 @@ class Skemas
             ->where('slug', '!=', $skema['slug'])
             ->take($limit)
             ->values();
-    }
-
-    /**
-     * Persyaratan sebagai daftar teks datar (satu baris per jalur) — untuk structured data
-     * dan konsumen lain yang tidak bisa menampilkan daftar bertingkat.
-     */
-    public static function persyaratanTeks(array $skema): array
-    {
-        $teks = [];
-        foreach ($skema['persyaratan'] as $jalur) {
-            $baris = array_map(
-                fn (string|array $b): string => is_array($b) ? $b['teks'].' '.implode(' ', $b['opsi']) : $b,
-                $jalur['butir']
-            );
-            if ($jalur['judul'] === null) {
-                array_push($teks, ...$baris);
-            } else {
-                $teks[] = $jalur['judul'].': '.implode(' ', $baris);
-            }
-        }
-
-        return $teks;
-    }
-
-    /**
-     * Ringkasan untuk kartu skema: butir pendidikan tiap jalur bila ada beberapa jalur,
-     * atau butir teks (tanpa sub-opsi) bila hanya satu jalur.
-     */
-    private static function ringkasPersyaratan(array $jalurList): array
-    {
-        $tanpaHuruf = fn (string $t): string => preg_replace('/^[a-z]\.\s+/', '', $t);
-
-        if (count($jalurList) > 1) {
-            return array_map(fn (array $j): string => $j['judul'].': '.$tanpaHuruf($j['butir'][0]), $jalurList);
-        }
-
-        return array_values(array_map($tanpaHuruf, array_filter($jalurList[0]['butir'], 'is_string')));
-    }
-
-    /** Satu jalur persyaratan pemohon; tiap butir berupa teks atau ['teks' => ..., 'opsi' => [...]]. */
-    private static function jalur(?string $judul, array $butir): array
-    {
-        return ['judul' => $judul, 'butir' => $butir];
-    }
-
-    private static function opsi(string $teks, array $opsi): array
-    {
-        return ['teks' => $teks, 'opsi' => $opsi];
-    }
-
-    /**
-     * Jalur pengalaman kerja: SMA/SMK + pengalaman kerja 2 tahun + bukti tugas ATAU pelatihan 24 JP.
-     * $cakupanTugas null = bukti tugas cukup "relevan dengan kompetensi skema sertifikasi".
-     */
-    private static function jalurKerja(string $bidangKerja, ?string $cakupanTugas, string $bidangPelatihan): array
-    {
-        $tugas = $cakupanTugas === null
-            ? 'yang relevan dengan kompetensi skema sertifikasi'
-            : "yang mencakup {$cakupanTugas} secara langsung";
-
-        return self::jalur('Persyaratan 1', [
-            'a. Pendidikan minimal SMA/SMK.',
-            "b. Memiliki pengalaman kerja minimal 2 (dua) tahun di bidang {$bidangKerja}, dibuktikan dengan surat keterangan kerja atau dokumen lain yang diterbitkan, disahkan, atau dapat dikonfirmasi oleh pemberi kerja berwenang.",
-            "c. Memiliki bukti pelaksanaan tugas atau hasil kerja {$tugas} dan dapat dikonfirmasi oleh pemberi kerja/pemberi tugas yang berwenang; ATAU memiliki Sertifikat Pelatihan Berbasis Kompetensi dengan durasi minimal 24 JP di bidang {$bidangPelatihan}, disertai rincian materi dan alokasi JP dalam sertifikat atau lampirannya.",
-        ]);
-    }
-
-    /**
-     * Jalur akademik: D3/S1 + fresh graduate/berpengalaman + salah satu dari mata kuliah, magang
-     * 3 bulan, atau pelatihan 24 JP. $cakupanPraktik diisi bila praktik harus mencakup kegiatan
-     * tertentu secara langsung. $judul null untuk skema yang hanya punya satu jalur.
-     */
-    private static function jalurAkademik(string $pendidikan, ?string $cakupanPraktik, string $bidangPelatihan, ?string $judul = 'Persyaratan 2'): array
-    {
-        $matkul = $cakupanPraktik === null ? '' : ", termasuk kegiatan praktik yang relevan dengan {$cakupanPraktik} secara langsung";
-        $magang = $cakupanPraktik === null ? '' : " yang mencakup {$cakupanPraktik} secara langsung";
-
-        return self::jalur($judul, [
-            "a. {$pendidikan}",
-            'b. Fresh graduate atau memiliki pengalaman kerja di bidang yang relevan dengan skema sertifikasi.',
-            self::opsi('c. Memenuhi salah satu persyaratan berikut:', [
-                "(1) Memiliki bukti telah menyelesaikan mata kuliah atau pembelajaran akademik yang relevan dengan kompetensi skema sertifikasi{$matkul}, dibuktikan dengan transkrip nilai resmi dan apabila diperlukan melalui RPS/silabus; ATAU",
-                "(2) Memiliki pengalaman magang atau praktik kerja relevan minimal 3 (tiga) bulan{$magang}, dibuktikan dengan dokumen yang diterbitkan, disahkan, atau dapat dikonfirmasi oleh instansi tempat magang; ATAU",
-                "(3) Memiliki Sertifikat Pelatihan Berbasis Kompetensi dengan durasi minimal 24 JP di bidang {$bidangPelatihan}, disertai rincian materi dan alokasi JP dalam sertifikat atau lampirannya.",
-            ]),
-        ]);
     }
 
     private static function u(string $kode, string $judul): array
@@ -562,8 +470,8 @@ class Skemas
                 'nama' => 'Laboratory Quality System Officer — ISO/IEC 17025',
                 'kode' => 'EDUKIA-LQO-2025-012', 'jenis_kemasan' => 'Laboratory Quality System Officer — ISO/IEC 17025',
                 'persyaratan' => [
-                    self::jalurKerja('laboratorium atau sistem manajemen mutu laboratorium', null, 'penerapan sistem manajemen mutu laboratorium ISO/IEC 17025'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', null, 'penerapan sistem manajemen mutu laboratorium ISO/IEC 17025'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
                 ],
                 'units' => [
                     self::u('SP.LQO.001.01', 'Memahami Prinsip Ketidakberpihakan dan Kerahasiaan (Klausul 4 ISO 17025)'),
@@ -583,8 +491,8 @@ class Skemas
                 'nama' => 'Food Safety Management Officer',
                 'kode' => 'EDUKIA-FMO-2026-013', 'jenis_kemasan' => 'Food Safety Management Officer',
                 'persyaratan' => [
-                    self::jalurKerja('keamanan pangan, produksi pangan, atau pengendalian mutu pangan', null, 'sistem manajemen keamanan pangan'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, atau bidang lain yang relevan.', null, 'sistem manajemen keamanan pangan'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan Penerapan HACCP, ISO 22000, CPPOB/GMP',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains dengan pengalaman magang minimal 3 bulan di bidang produksi, penjaminan mutu, atau keamanan pangan di industri pangan, atau memiliki Sertifikat Pelatihan Penerapan HACCP, ISO 22000, CPPOB/GMP setara 24 jam pelatihan',
                 ],
                 'units' => [
                     self::u('SP.FMO.001.01', 'Menguasai Prinsip Dasar dan Regulasi Keamanan Pangan'),
@@ -604,8 +512,9 @@ class Skemas
                 'slug' => 'panelis-terlatih-pengujian-sensori-pangan', 'badge' => 'N', 'bidang' => 'labtest', 'popular' => false,
                 'nama' => 'Panelis Terlatih Pengujian Sensori Pangan', 'kode' => 'EDUKIA-PSP-2026-014', 'jenis_kemasan' => 'Panelis Terlatih Pengujian Sensori Pangan',
                 'persyaratan' => [
-                    self::jalurKerja('pengujian sensori pangan atau pengendalian mutu sensori pangan', 'pengujian sensori pangan', 'pengujian sensori pangan, termasuk pengujian sensori pangan secara langsung'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, atau bidang lain yang relevan.', 'pengujian sensori pangan', 'pengujian sensori pangan, termasuk pengujian sensori pangan secara langsung'),
+                    'Pendidikan minimal D3 atau S1 Teknologi Pangan, Ilmu Gizi, Kimia, Biologi, atau Teknologi Hasil Pertanian',
+                    'Fresh graduate dan/atau memiliki pengalaman magang di industri pangan atau laboratorium pangan minimal 3 bulan, atau',
+                    'Memiliki Sertifikat Pelatihan Pengujian Sensori Pangan',
                 ],
                 'units' => [
                     self::u('SP.PSP.001.01', 'Menguasai Prinsip Fundamental Analisis Sensori dan Fisiologi Indrawi'),
@@ -633,8 +542,8 @@ class Skemas
                 'nama' => 'GLP Laboratory Technician',
                 'kode' => 'EDUKIA-GLP-2026-015', 'jenis_kemasan' => 'GLP Laboratory Technician',
                 'persyaratan' => [
-                    self::jalurKerja('kegiatan operasional atau pengujian laboratorium yang relevan dengan GLP', 'kegiatan GLP', 'Good Laboratory Practice (GLP), termasuk kegiatan GLP secara langsung'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', 'kegiatan GLP', 'Good Laboratory Practice (GLP), termasuk kegiatan GLP secara langsung'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
                 ],
                 'units' => [
                     self::u('SP.GLP.001.01', 'Melakukan Persiapan Penerapan GLP'),
@@ -656,8 +565,8 @@ class Skemas
                 'slug' => 'laboratory-hse-officer-k3l', 'badge' => 'P', 'bidang' => 'labtest', 'popular' => false,
                 'nama' => 'Laboratory HSE Officer', 'kode' => 'EDUKIA-K3L-2026-016', 'jenis_kemasan' => 'Laboratory HSE Officer',
                 'persyaratan' => [
-                    self::jalurKerja('kegiatan operasional laboratorium yang relevan dengan keselamatan, kesehatan kerja, dan lingkungan laboratorium (K3L) di laboratorium', 'kegiatan K3L', 'keselamatan, kesehatan kerja, dan lingkungan laboratorium (K3L)'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', null, 'keselamatan, kesehatan kerja, dan lingkungan laboratorium (K3L)'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan ISO/IEC 17025:2017, ISO 14001, ISO 45001',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan ISO/IEC 17025:2017, ISO 14001, ISO 45001',
                 ],
                 'units' => [
                     self::u('SP.K3L.001.01', 'Melakukan Identifikasi Bahaya dan Penilaian Risiko (HIRADC) di Laboratorium'),
@@ -679,16 +588,8 @@ class Skemas
                 'slug' => 'laboratory-operations-officer', 'badge' => 'Q', 'bidang' => 'labtest', 'popular' => false,
                 'nama' => 'Laboratory Operations Officer (Pranata Laboratorium)', 'kode' => 'EDUKIA-LOP-2026-017', 'jenis_kemasan' => 'Laboratory Operations Officer (Pranata Laboratorium)',
                 'persyaratan' => [
-                    self::jalurKerja('operasional laboratorium atau pengelolaan fasilitas dan peralatan laboratorium', null, 'operasional dan pengelolaan laboratorium'),
-                    self::jalur('Persyaratan 2', [
-                        'a. Pendidikan minimal Diploma (D3) atau Sarjana (S1) dari semua jurusan.',
-                        'b. Fresh graduate dan/atau memiliki pengalaman kerja di bidang yang relevan.',
-                        self::opsi('c. Memenuhi salah satu persyaratan berikut:', [
-                            '(1) Memiliki bukti telah menyelesaikan mata kuliah atau pembelajaran akademik di bidang operasional atau pengelolaan laboratorium yang relevan dengan kompetensi skema sertifikasi, dibuktikan dengan transkrip nilai resmi dan apabila diperlukan melalui RPS/silabus; ATAU',
-                            '(2) Memiliki pengalaman magang atau praktik kerja minimal 3 (tiga) bulan dalam kegiatan operasional atau pengelolaan laboratorium, dibuktikan dengan dokumen yang diterbitkan atau disahkan oleh instansi tempat magang; ATAU',
-                            '(3) Memiliki Sertifikat Pelatihan Berbasis Kompetensi dengan durasi minimal 24 JP di bidang operasional atau pengelolaan laboratorium, disertai rincian materi dan alokasi JP dalam sertifikat atau lampirannya.',
-                        ]),
-                    ]),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan ISO/IEC 17025:2017',
                 ],
                 'units' => [
                     self::u('SP.LOP.001.01', 'Menetapkan Konteks Organisasi dan Perencanaan Mutu (Plan)'),
@@ -709,7 +610,8 @@ class Skemas
                 'slug' => 'quality-management-system-iso-9001-officer', 'badge' => 'R', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Quality Management System (ISO 9001) Officer', 'kode' => 'EDUKIA-QMS-2026-018', 'jenis_kemasan' => 'Quality Management System (ISO 9001) Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang semua jurusan.', null, 'penerapan sistem manajemen mutu ISO 9001', null),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun, dan memiliki Sertifikat Pelatihan ISO 9001',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan, atau memiliki Sertifikat Pelatihan ISO 9001',
                 ],
                 'units' => [
                     self::u('SP.QMS.001.01', 'Menganalisis Konteks Organisasi dan Pihak Berkepentingan'),
@@ -728,8 +630,8 @@ class Skemas
                 'slug' => 'qc-laboratory-analyst', 'badge' => 'S', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'QC Laboratory Analyst', 'kode' => 'EDUKIA-QCA-2026-019', 'jenis_kemasan' => 'QC Laboratory Analyst',
                 'persyaratan' => [
-                    self::jalurKerja('pengujian laboratorium atau pengendalian mutu laboratorium (quality control / QC)', 'pengujian QC laboratorium', 'pengujian dan analisis pengendalian mutu laboratorium (QC), termasuk pengujian QC laboratorium secara langsung'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', 'pengujian QC laboratorium', 'pengujian dan analisis pengendalian mutu laboratorium (QC), termasuk pengujian QC laboratorium secara langsung'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan Quality Control / ISO 9001:2015 / ISO/IEC 17025:2017',
+                    'Persyaratan 2: Pendidikan minimal D3 atau S1 semua jurusan Teknik, Ilmu Gizi, Kimia, Biologi, atau Farmasi (terbuka juga bagi lulusan disiplin ilmu lain yang berminat di bidang quality control), fresh graduate dan/atau berpengalaman kerja di industri atau laboratorium, dan memiliki Sertifikat Pelatihan Quality Control / ISO 9001:2015 / ISO/IEC 17025:2017',
                 ],
                 'units' => [
                     self::u('SP.QCA.001.01', 'Melakukan Kaji Ulang Permintaan, Tender, dan Kontrak Pengujian'),
@@ -756,8 +658,8 @@ class Skemas
                 'slug' => 'quality-assurance-officer', 'badge' => 'T', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Quality Assurance Officer', 'kode' => 'EDUKIA-QAO-2026-020', 'jenis_kemasan' => 'Quality Assurance Officer',
                 'persyaratan' => [
-                    self::jalurKerja('penjaminan mutu (QA), pengendalian mutu proses, atau sistem manajemen mutu', null, 'Quality Assurance (QA) sesuai sektor industri'),
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', null, 'Quality Assurance (QA) sesuai sektor industri'),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di bagian quality assurance di industri, dan memiliki Sertifikat Pelatihan QA/QC / ISO 9001 / ISO 17025',
+                    'Persyaratan 2: Pendidikan minimal D3 atau S1 semua jurusan Teknik, Ilmu Gizi, Kimia, Biologi, atau Farmasi (terbuka juga bagi lulusan disiplin ilmu lain), fresh graduate dan/atau berpengalaman kerja di industri, dan memiliki Sertifikat Pelatihan QA/QC / ISO 9001 / ISO 17025',
                 ],
                 'units' => [
                     self::u('SP.QAO.001.01', 'Mengelola dan Mengendalikan Dokumen Sistem Manajemen Mutu'),
@@ -780,7 +682,8 @@ class Skemas
                 'slug' => 'regulatory-affairs-officer', 'badge' => 'V', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Regulatory Affairs Officer', 'kode' => 'EDUKIA-RAQ-2026-022', 'jenis_kemasan' => 'Regulatory Affairs Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang yang relevan dengan sektor regulasi, termasuk sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, hukum, ilmu politik, ilmu sosial, psikologi atau bidang relevan lainnya.', null, 'regulatory affairs dan kepatuhan regulasi sesuai bidang industri', null),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di bagian quality assurance di industri, dan memiliki Sertifikat Pelatihan ISO 9001 / GMP (Good Manufacturing Practices)',
+                    'Persyaratan 2: Pendidikan minimal D3 atau S1 semua jurusan Teknik, Ilmu Gizi, Kimia, Biologi, atau Farmasi (terbuka juga bagi lulusan disiplin ilmu lain), fresh graduate dan/atau berpengalaman kerja di industri, dan memiliki Sertifikat Pelatihan ISO 9001 / GMP (Good Manufacturing Practices)',
                 ],
                 'units' => [
                     self::u('SP.RAQ.001.01', 'Menerapkan Prinsip Kepatuhan Regulasi dan Etika Profesi'),
@@ -800,7 +703,8 @@ class Skemas
                 'slug' => 'sustainability-officer', 'badge' => 'W', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Sustainability Officer', 'kode' => 'EDUKIA-SBO-2026-023', 'jenis_kemasan' => 'Sustainability Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang semua jurusan.', null, 'manajemen keberlanjutan/sustainability', null),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan Sustainability / ESG / Manajemen Risiko',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan Sustainability / ESG / Manajemen Risiko',
                 ],
                 'units' => [
                     self::u('SP.SBO.001.01', 'Mengidentifikasi aspek dan dampak keberlanjutan operasional'),
@@ -820,7 +724,8 @@ class Skemas
                 'slug' => 'esg-officer', 'badge' => 'X', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'ESG Officer', 'kode' => 'EDUKIA-ESG-2026-024', 'jenis_kemasan' => 'ESG Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 semua jurusan.', null, 'Environmental, Social and Governance (ESG)', null),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan Sustainability / ESG / Manajemen Risiko',
+                    'Persyaratan 2: Fresh graduate D3 bidang sains atau teknik dengan pengalaman magang minimal 3 bulan di laboratorium atau bagian laboratorium di industri, atau memiliki Sertifikat Pelatihan Sustainability / ESG / Manajemen Risiko',
                 ],
                 'units' => [
                     self::u('SP.ESG.001.01', 'Mengidentifikasi dan memetakan pemangku kepentingan'),
@@ -841,7 +746,9 @@ class Skemas
                 'slug' => 'environmental-management-system-iso-14001-officer', 'badge' => 'Y', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Environmental Management System (ISO 14001) Officer', 'kode' => 'EDUKIA-EMS-2026-025', 'jenis_kemasan' => 'Environmental Management System (ISO 14001) Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang lingkungan, sains, teknik, pertanian, peternakan, kehutanan, kesehatan, atau bidang lain yang relevan dengan sistem manajemen lingkungan.', null, 'penerapan sistem manajemen lingkungan ISO 14001 (identifikasi aspek-dampak lingkungan, kepatuhan, dan evaluasi kinerja)', null),
+                    'Pendidikan minimal D3/S1 Teknik Lingkungan, Teknik Kimia, Kesehatan Lingkungan, atau bidang terkait',
+                    'Fresh graduate atau memiliki pengalaman magang di bidang Environmental Management System / pengelolaan lingkungan minimal 3 bulan',
+                    'Memiliki Sertifikat Pelatihan ISO 14001:2015 Environmental Management System atau pelatihan terkait pengelolaan lingkungan dan audit lingkungan',
                 ],
                 'units' => [
                     self::u('SP.EMS.001.01', 'Menerapkan Konteks Organisasi dalam SML'),
@@ -863,16 +770,9 @@ class Skemas
                 'slug' => 'corporate-legal-officer', 'badge' => 'Z', 'bidang' => 'manajemen', 'popular' => false,
                 'nama' => 'Corporate Legal Officer', 'kode' => 'EDUKIA-CLO-2026-026', 'jenis_kemasan' => 'Sertifikasi Corporate Legal Officer',
                 'persyaratan' => [
-                    self::jalur(null, [
-                        'a. Pendidikan minimal Sarjana (S1) jurusan Ilmu Hukum, Hukum Islam, Hukum Bisnis, atau dari disiplin ilmu lain yang memenuhi persyaratan kompetensi skema sertifikasi.',
-                        'b. Fresh graduate atau memiliki pengalaman kerja di bidang yang relevan dengan skema sertifikasi.',
-                        self::opsi('c. Memenuhi salah satu persyaratan berikut:', [
-                            '(1) Memiliki bukti telah menyelesaikan mata kuliah atau pembelajaran akademik yang relevan dengan kompetensi skema sertifikasi, dibuktikan dengan transkrip nilai resmi dan apabila diperlukan melalui RPS/silabus; ATAU',
-                            '(2) Memiliki bukti pelaksanaan tugas atau hasil kerja di bidang hukum korporasi atau kepatuhan hukum yang relevan dengan kompetensi skema sertifikasi dan dapat dikonfirmasi oleh pemberi kerja atau pemberi tugas yang berwenang; ATAU',
-                            '(3) Memiliki pengalaman magang atau praktik kerja relevan minimal 3 (tiga) bulan, dibuktikan dengan dokumen yang diterbitkan, disahkan, atau dapat dikonfirmasi oleh instansi tempat magang; ATAU',
-                            '(4) Memiliki Sertifikat Pelatihan Berbasis Kompetensi dengan durasi minimal 24 JP di bidang hukum korporasi, disertai rincian materi dan alokasi JP dalam sertifikat atau lampirannya.',
-                        ]),
-                    ]),
+                    'Pendidikan minimal D3 atau S1 Ilmu Hukum atau Hukum Islam (terbuka juga bagi lulusan disiplin ilmu lain yang berminat menjadi Corporate Legal Officer)',
+                    'Fresh graduate dan/atau memiliki pengalaman kerja di perusahaan atau korporasi',
+                    'Memiliki Sertifikat Pelatihan Corporate Legal Officer',
                 ],
                 'units' => [
                     self::u('SP.CLO.001.01', 'Melakukan Pemenuhan Perizinan Usaha dan Legalitas Korporasi'),
@@ -895,7 +795,8 @@ class Skemas
                 'slug' => 'research-and-development-officer', 'badge' => 'U', 'bidang' => 'riset', 'popular' => false,
                 'nama' => 'Research and Development Officer', 'kode' => 'EDUKIA-RDO-2026-021', 'jenis_kemasan' => 'Research and Development Officer',
                 'persyaratan' => [
-                    self::jalurAkademik('Pendidikan minimal D3/S1 bidang sains, teknik, kesehatan, pangan dan gizi, pertanian, peternakan, kehutanan, atau bidang lain yang relevan.', null, 'penelitian dan pengembangan (R&D) sesuai bidang industri', null),
+                    'Persyaratan 1: Pendidikan minimal SMA/SMK bidang sains atau teknik dengan pengalaman kerja minimal 2 tahun di laboratorium atau bagian laboratorium di industri, dan memiliki Sertifikat Pelatihan ISO 17025 / GMP (CPPOB, CPAKB, CPOIB)',
+                    'Persyaratan 2: Pendidikan minimal D3 atau S1 semua jurusan Teknik, Ilmu Gizi, Kimia, Biologi, atau Farmasi (terbuka juga bagi lulusan disiplin ilmu lain), fresh graduate dan/atau berpengalaman kerja di industri atau laboratorium, dan memiliki Sertifikat Pelatihan ISO 17025 / GMP (CPPOB, CPAKB, CPOIB)',
                 ],
                 'units' => [
                     self::u('SP.RDO.001.01', 'Merencanakan Kegiatan Penelitian dan Pengembangan'),
