@@ -61,8 +61,15 @@ class JadwalSertifikasiResource extends Resource
                 ->options(self::bidangOptions()),
 
             Forms\Components\DatePicker::make('tanggal_sertifikasi')
-                ->label('Tanggal Sertifikasi')
-                ->required(),
+                ->label('Tanggal Mulai')
+                ->required()
+                ->live(),
+
+            Forms\Components\DatePicker::make('tanggal_selesai')
+                ->label('Tanggal Selesai')
+                ->hint('Kosongkan bila hanya satu hari')
+                ->nullable()
+                ->afterOrEqual('tanggal_sertifikasi'),
 
             Forms\Components\Radio::make('metode')
                 ->label('Metode Pelaksanaan')
@@ -98,7 +105,7 @@ class JadwalSertifikasiResource extends Resource
 
             Tables\Columns\TextColumn::make('tanggal_sertifikasi')
                 ->label('Tanggal Sertifikasi')
-                ->date('d M Y')
+                ->formatStateUsing(fn (JadwalSertifikasi $record): string => $record->rentang_tanggal)
                 ->sortable(),
 
             Tables\Columns\TextColumn::make('metode')
@@ -113,7 +120,7 @@ class JadwalSertifikasiResource extends Resource
         ])
         // Jadwal mendatang di atas (terdekat dulu), jadwal yang sudah lewat dipindah ke akhir.
         ->defaultSort(fn (Builder $query): Builder => $query
-            ->orderByRaw('CASE WHEN tanggal_sertifikasi < ? THEN 1 ELSE 0 END', [today()->toDateString()])
+            ->orderByRaw('CASE WHEN '.JadwalSertifikasi::SQL_HARI_TERAKHIR.' < ? THEN 1 ELSE 0 END', [today()->toDateString()])
             ->orderBy('tanggal_sertifikasi'))
         ->filters([
             Tables\Filters\SelectFilter::make('bidang')

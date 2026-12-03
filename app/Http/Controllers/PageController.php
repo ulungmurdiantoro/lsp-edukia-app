@@ -201,10 +201,9 @@ class PageController extends Controller
             ->get()
             ->each(fn (JadwalSertifikasi $item) => $item->skema_slug = $slugsByNama->get($item->skema));
 
-        // Jadwal yang sudah lewat dipindah ke bagian bawah halaman (terbaru lebih dulu).
-        [$selesai, $mendatang] = $jadwal->partition(
-            fn (JadwalSertifikasi $item) => $item->tanggal_sertifikasi->lt(now()->startOfDay())
-        );
+        // Jadwal yang sudah lewat (hari terakhirnya terlewati) dipindah ke bagian bawah
+        // halaman (terbaru lebih dulu); jadwal yang sedang berjalan tetap di atas.
+        [$selesai, $mendatang] = $jadwal->partition(fn (JadwalSertifikasi $item) => $item->sudah_lewat);
         $perBulan = fn ($items) => $items
             ->groupBy(fn (JadwalSertifikasi $item) => $item->tanggal_sertifikasi->translatedFormat('F Y'))
             ->map(fn ($items) => $items->values());

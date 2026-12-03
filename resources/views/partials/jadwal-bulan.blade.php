@@ -8,7 +8,7 @@
   <div class="jadwal-list">
     @foreach($items as $item)
     @php
-      $lewat = $item->tanggal_sertifikasi->lt(now()->startOfDay());
+      $lewat = $item->sudah_lewat;
       $tautSkema = ! $lewat && $item->skema_slug;
       $metode = $item->metode ?: 'online';
       $metodeLabel = \App\Models\JadwalSertifikasi::METODE[$metode] ?? ucfirst($metode);
@@ -16,7 +16,7 @@
     <div @class(['jadwal-item', 'past' => $lewat, 'linked' => $tautSkema])>
       <div class="jadwal-item-info">
         <p class="jadwal-item-meta">
-          {{ $item->tanggal_sertifikasi->translatedFormat('d M Y') }}
+          {{ $item->rentang_tanggal }}
           <span class="jadwal-bidang">{{ $bidangLabels[$item->bidang]['label'] ?? $item->bidang }}</span>
           <span @class(['jadwal-metode', $metode])>
             <svg width="12" height="12"><use href="#i-{{ $metode === 'offline' ? 'pin' : 'monitor' }}"></use></svg>
@@ -33,7 +33,7 @@
         @if($lewat)
           <span class="jadwal-status-done">Selesai</span>
         @else
-          <a class="jadwal-btn" href="https://wa.me/{{ config('site.whatsapp') }}?text={{ urlencode('Halo, saya ingin mendaftar sertifikasi ' . $item->skema . ' pada jadwal ' . $item->tanggal_sertifikasi->translatedFormat('d M Y') . ' (' . $metodeLabel . ').') }}" target="_blank" rel="noopener">Daftar</a>
+          <a class="jadwal-btn" href="https://wa.me/{{ config('site.whatsapp') }}?text={{ urlencode('Halo, saya ingin mendaftar sertifikasi ' . $item->skema . ' pada jadwal ' . $item->rentang_tanggal . ' (' . $metodeLabel . ').') }}" target="_blank" rel="noopener">Daftar</a>
         @endif
       </div>
     </div>
